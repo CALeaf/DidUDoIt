@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { format, parseISO, isToday } from 'date-fns'
 import { fmtTime, calcStreak, exportJSON, shareOrDownload } from '../utils'
 import { getColor } from '../colors'
+import AddCheckin from '../components/AddCheckin'
 
 export default function CheckInView({ store }) {
   const { checkins, excludes, activeHabit, activeId, addCheckin, deleteCheckin, markBackup } = store
@@ -96,6 +97,9 @@ export default function CheckInView({ store }) {
           <span className="font-bold text-base" style={{ color: color.hex }}>{todayCheckins.length}</span>
           {' '}time{todayCheckins.length !== 1 ? 's' : ''} today
         </p>
+        <div className="mt-4 text-center">
+          <AddCheckin key={activeId} store={store} />
+        </div>
       </div>
 
       {todayCheckins.length > 0 && (

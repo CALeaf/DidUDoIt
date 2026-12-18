@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { format, addMonths, subMonths } from 'date-fns'
+import { useEffect, useRef, useState } from 'react'
+import { format, addMonths, parseISO } from 'date-fns'
 import { toDateStr, getMonthDays, getMonthPadding, getCheckinsByDate, isExcluded, fmtTime } from '../utils'
 import { getColor } from '../colors'
+import AddCheckin from '../components/AddCheckin'
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -13,10 +14,21 @@ function cellStyle(count, hex) {
 }
 
 export default function CalendarView({ store }) {
-  const { checkins, excludes, activeHabit } = store
+  const { checkins, excludes, activeHabit, deleteCheckin } = store
   const [current, setCurrent] = useState(new Date())
   const [selected, setSelected] = useState(null)
+  const detail = useRef(null)
   const color = getColor(activeHabit.color)
+
+  const changeMonth = offset => {
+    setCurrent(addMonths(current, offset))
+    setSelected(null)
+  }
+
+  const showSavedDay = date => {
+    setCurrent(parseISO(date))
+    setSelected(date)
+  }
 
   const year  = current.getFullYear()
   const month = current.getMonth()
@@ -32,17 +44,21 @@ export default function CalendarView({ store }) {
     ? excludes.find(e => selected >= e.startDate && selected <= e.endDate)
     : null
 
+  useEffect(() => {
+    detail.current?.scrollIntoView({ block: 'nearest' })
+  }, [selected, selectedCheckins.length])
+
   return (
     <div className="flex flex-col pb-6">
       {/* Month nav */}
       <div className="flex items-center justify-between px-5 py-4">
-        <button onClick={() => setCurrent(subMonths(current, 1))} className="p-2 text-gray-400 active:text-gray-600">
+        <button aria-label="Previous month" onClick={() => changeMonth(-1)} className="p-2 text-gray-400 active:text-gray-600">
           <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </button>
         <h2 className="text-lg font-bold text-gray-900">{format(current, 'MMMM yyyy')}</h2>
-        <button onClick={() => setCurrent(addMonths(current, 1))} className="p-2 text-gray-400 active:text-gray-600">
+        <button aria-label="Next month" onClick={() => changeMonth(1)} className="p-2 text-gray-400 active:text-gray-600">
           <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
@@ -69,7 +85,9 @@ export default function CalendarView({ store }) {
 
           return (
             <button key={ds} onClick={() => setSelected(isSel ? null : ds)}
-              className="aspect-square rounded-xl mx-0.5 flex flex-col items-center justify-center transition-all duration-150"
+              aria-label={format(day, 'MMMM d, yyyy')} aria-pressed={isSel} aria-current={isToday ? 'date' : undefined}
+              aria-description={excluded ? 'Exempt' : `${count} check-ins`}
+              className="aspect-square rounded-xl mx-0.5 flex flex-col items-center justify-center transition-shadow duration-150"
               style={{
                 background: excluded ? '#f3f4f6' : cs ? cs.bg : 'transparent',
                 boxShadow: isSel
@@ -120,11 +138,17 @@ export default function CalendarView({ store }) {
       </div>
 
       {/* Day detail */}
+      {!selected && (
+        <p className="mt-6 text-center text-sm text-gray-500">Select a date to view or add check-ins.</p>
+      )}
       {selected && (
-        <div className="mx-4 mt-4 bg-white rounded-2xl p-4" style={{ boxShadow: '0 2px 12px rgba(0,0,0,0.08)' }}>
-          <p className="text-sm font-semibold text-gray-800 mb-3">
-            {format(new Date(selected), 'EEEE, MMMM d')}
-          </p>
+        <div ref={detail} className="mx-4 mt-4 scroll-mb-3 bg-white rounded-2xl p-4" style={{ boxShadow: '0 2px 12px rgba(0,0,0,0.08)' }}>
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+            <p className="text-sm font-semibold text-gray-800">{format(parseISO(selected), 'EEE, MMM d')}</p>
+            {selected <= today && (
+              <AddCheckin key={activeHabit.id} store={store} initialDate={selected} onSaved={showSavedDay} />
+            )}
+          </div>
           {selectedExclude && (
             <div className="flex items-start gap-2.5 rounded-xl px-3 py-2.5 mb-3" style={{ background: '#fef9ec' }}>
               <span className="text-base leading-none mt-0.5">✕</span>
@@ -136,7 +160,7 @@ export default function CalendarView({ store }) {
             </div>
           )}
           {selectedCheckins.length === 0 && !selectedExclude && (
-            <p className="text-sm text-gray-400">No records for this day</p>
+            <p className="text-sm text-gray-400">{selected > today ? 'Future date' : 'No records for this day'}</p>
           )}
           {selectedCheckins.length > 0 && (
             <div className="space-y-1">
@@ -147,6 +171,15 @@ export default function CalendarView({ store }) {
                     {i + 1}
                   </div>
                   <span className="text-sm text-gray-700 tabular-nums">{fmtTime(c.timestamp)}</span>
+                  <button className="ml-auto p-2 text-gray-400 active:text-red-500" disabled={!c.id}
+                    aria-label={`Delete check-in at ${fmtTime(c.timestamp)}`}
+                    onClick={() => {
+                      if (window.confirm(`Delete the check-in on ${selected} at ${fmtTime(c.timestamp)}?`)) deleteCheckin(c.id)
+                    }}>
+                    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
                 </div>
               ))}
             </div>

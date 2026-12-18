@@ -77,8 +77,8 @@ export function useStore() {
 
   const persist = (key, data, setter) => { setter(data); localStorage.setItem(key, JSON.stringify(data)) }
 
-  const addCheckin = () => {
-    const entry = { id: crypto.randomUUID(), timestamp: new Date().toISOString() }
+  const addCheckin = (when = new Date()) => {
+    const entry = { id: crypto.randomUUID(), timestamp: when.toISOString() }
     persist(checkinsKey(activeId), [...checkins, entry], setCheckins)
     return entry
   }

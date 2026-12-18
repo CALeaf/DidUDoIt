@@ -42,6 +42,14 @@ export const toDateStr = (date) => format(date, 'yyyy-MM-dd')
 
 export const fmtTime = (iso) => format(parseISO(iso), 'HH:mm')
 
+export function parseCheckinTime(dateStr, time, now = new Date()) {
+  const local = `${dateStr}T${time}`
+  const date = parseISO(local)
+  if (isNaN(date) || date > now) return null
+  // Reject times skipped by daylight saving instead of silently moving them forward.
+  return format(date, "yyyy-MM-dd'T'HH:mm") === local ? date : null
+}
+
 export function getCheckinsByDate(checkins) {
   const map = {}
   for (const c of checkins) {
